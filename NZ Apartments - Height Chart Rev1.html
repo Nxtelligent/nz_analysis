@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Floor Heights by Apartment Development</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── Palette: #295BF2 | #041926 | #35AAF2 | #35BDF2 | #AEEBF2 ── */
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #041926;
+    min-height: 100vh;
+    padding: 24px;
+    color: #AEEBF2;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #AEEBF2;
+    margin-bottom: 20px;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+
+  /* Slicers */
+  .slicers { display: flex; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .slicer-group {
+    background: #0b2436;
+    border-radius: 8px;
+    padding: 12px 16px;
+    box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+    flex: 1;
+    min-width: 180px;
+    border-top: 3px solid #295BF2;
+  }
+  .slicer-group label {
+    display: block;
+    font-size: 0.63rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #35BDF2;
+    margin-bottom: 8px;
+  }
+  .slicer-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .slicer-btn {
+    padding: 4px 11px;
+    border: 1.5px solid #35AAF2;
+    border-radius: 20px;
+    background: transparent;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: #AEEBF2;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+  .slicer-btn:hover { border-color: #AEEBF2; color: #fff; }
+  .slicer-btn.active { background: #295BF2; border-color: #295BF2; color: #fff; }
+  .slicer-btn.all.active { background: #35AAF2; border-color: #35AAF2; color: #041926; font-weight: 700; }
+
+  /* Add Development Panel */
+  .add-panel { background: #0b2436; border-radius: 10px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); margin-bottom: 18px; border-left: 4px solid #F5C400; overflow: hidden; }
+  .add-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; cursor: pointer; user-select: none; }
+  .add-panel-header span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #F5C400; }
+  .add-panel-toggle { font-size: 1rem; color: #F5C400; transition: transform 0.2s; }
+  .add-panel-toggle.open { transform: rotate(180deg); }
+  .add-panel-body { display: none; padding: 0 18px 18px; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .add-panel-body.open { display: flex; }
+  .field { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 120px; }
+  .field label { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #35AAF2; }
+  .field input, .field select {
+    background: #041926; border: 1.5px solid #1a3a52; border-radius: 6px;
+    color: #AEEBF2; font-size: 0.83rem; padding: 7px 10px; outline: none;
+    transition: border-color 0.15s; width: 100%;
+  }
+  .field input:focus, .field select:focus { border-color: #35AAF2; }
+  .btn-add { padding: 8px 20px; background: #F5C400; border: none; border-radius: 6px; color: #041926; font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: background 0.15s; white-space: nowrap; align-self: flex-end; }
+  .btn-add:hover { background: #ffd84d; }
+  .btn-remove { padding: 8px 14px; background: transparent; border: 1.5px solid #c0392b; border-radius: 6px; color: #e74c3c; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s; white-space: nowrap; align-self: flex-end; }
+  .btn-remove:hover { background: #c0392b; color: #fff; }
+  .add-feedback { font-size: 0.75rem; padding: 0 18px 10px; display: none; }
+
+  /* Chart card */
+  .chart-card {
+    background: #0b2436;
+    border-radius: 10px;
+    padding: 24px 20px 14px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+  }
+  .chart-wrapper { position: relative; height: 480px; }
+
+  /* Legend */
+  .legend { display: flex; gap: 20px; justify-content: center; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: #AEEBF2; font-weight: 500; }
+  .legend-dot { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+  .legend-sep { width: 1px; height: 18px; background: rgba(174,235,242,0.2); }
+
+  /* Stats */
+  .stats-bar { display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .stat-card {
+    background: #0b2436;
+    border-radius: 8px;
+    padding: 12px 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    flex: 1; min-width: 130px; text-align: center;
+    border-bottom: 3px solid #295BF2;
+  }
+  .stat-card .stat-val { font-size: 1.4rem; font-weight: 700; color: #35BDF2; }
+  .stat-card .stat-lbl { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.09em; color: #35AAF2; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Floor Heights by Apartment Development<br>
+    <span style="font-size:0.74rem;font-weight:500;letter-spacing:0.03em;color:#35BDF2">Wellington · Auckland</span>
+  </h1>
+
+  <div class="slicers">
+    <div class="slicer-group"><label>Tier</label><div class="slicer-buttons" id="tier-btns"></div></div>
+    <div class="slicer-group"><label>Type</label><div class="slicer-buttons" id="type-btns"></div></div>
+    <div class="slicer-group"><label>City</label><div class="slicer-buttons" id="city-btns"></div></div>
+    <div class="slicer-group"><label>Metric</label><div class="slicer-buttons" id="metric-btns"></div></div>
+  </div>
+
+  <!-- Add / Edit Development Panel -->
+  <div class="add-panel">
+    <div class="add-panel-header" onclick="togglePanel()">
+      <span>➕ Add / Edit Development</span>
+      <span class="add-panel-toggle" id="panelToggle">▼</span>
+    </div>
+    <div class="add-panel-body" id="panelBody">
+      <div class="field" style="min-width:160px">
+        <label>Development Name</label>
+        <input type="text" id="inp-name" value="Kelburn Residence">
+      </div>
+      <div class="field" style="max-width:140px">
+        <label>City</label>
+        <select id="inp-city">
+          <option value="Wellington" selected>Wellington</option>
+          <option value="Auckland">Auckland</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:140px">
+        <label>Tier</label>
+        <select id="inp-tier">
+          <option value="Mid-Market">Mid-Market</option>
+          <option value="Premium">Premium</option>
+          <option value="Luxury" selected>Luxury</option>
+          <option value="Ultra-luxury">Ultra-luxury</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:120px">
+        <label>Type</label>
+        <select id="inp-type">
+          <option value="Apartment" selected>Apartment</option>
+          <option value="BTR">BTR</option>
+        </select>
+      </div>
+      <div class="field" style="max-width:100px">
+        <label>F-F Height (m)</label>
+        <input type="number" id="inp-ff" step="0.01" placeholder="e.g. 3.06" value="3.06">
+      </div>
+      <div class="field" style="max-width:110px">
+        <label>Living F-C (m)</label>
+        <input type="number" id="inp-living" step="0.01" placeholder="e.g. 2.70" value="2.70">
+      </div>
+      <div class="field" style="max-width:110px">
+        <label>Bathroom F-C (m)</label>
+        <input type="number" id="inp-bath" step="0.01" placeholder="e.g. 2.40" value="2.40">
+      </div>
+      <button class="btn-add" onclick="addDevelopment()">Add to Chart</button>
+      <button class="btn-remove" onclick="removeDevelopment()" id="btn-remove" style="display:none">Remove</button>
+    </div>
+    <div class="add-feedback" id="add-feedback"></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-wrapper"><canvas id="myChart"></canvas></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#295BF2"></div>Floor-to-Floor (F-F)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#35AAF2"></div>Living F-to-C</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#AEEBF2"></div>Bathroom F-to-C</div>
+      <div class="legend-sep"></div>
+      <div class="legend-item" style="color:#888;font-size:0.72rem;">
+        <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#295BF2" stroke-width="2"/></svg>
+        Tier boundary
+      </div>
+      <div class="legend-item" style="color:#888;font-size:0.72rem;">
+        <svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#AEEBF2" stroke-width="1.5" stroke-dasharray="4,3"/></svg>
+        City boundary
+      </div>
+      <div class="legend-item" id="legend-added" style="display:none">
+        <div class="legend-dot" style="background:#F5C400"></div>Added development
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card"><div class="stat-val" id="stat-total">—</div><div class="stat-lbl">Developments</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-avg-ff">—</div><div class="stat-lbl">Avg F-F (m)</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-avg-living">—</div><div class="stat-lbl">Avg Living F-C (m)</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-avg-bath">—</div><div class="stat-lbl">Avg Bathroom F-C (m)</div></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+// Kelburn Residence is intentionally excluded — add it via the panel as a comparison
+const RAW = [
+  {"name":"111 Dixon",                 "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":2.85,"living_fc":2.40, "bath_fc":2.25},
+  {"name":"Pinnacle City",             "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":2.95,"living_fc":2.41, "bath_fc":2.25},
+  {"name":"Monark",                    "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":3.01,"living_fc":2.40, "bath_fc":2.40},
+  {"name":"212 Willis",                "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":3.05,"living_fc":2.40, "bath_fc":2.40},
+  {"name":"Hyde Lane",                 "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":3.05,"living_fc":2.40, "bath_fc":2.40},
+  {"name":"Tasman Apartment",          "tier":"Mid-Market",  "type":"BTR",      "city":"Wellington","ff":3.10,"living_fc":2.50, "bath_fc":2.40},
+  {"name":"Sunset West",               "tier":"Mid-Market",  "type":"Apartment","city":"Wellington","ff":3.45,"living_fc":2.70, "bath_fc":2.40},
+  {"name":"Auro",                      "tier":"Premium",     "type":"Apartment","city":"Wellington","ff":3.00,"living_fc":2.50, "bath_fc":2.50},
+  {"name":"Chews Lane Apartment",      "tier":"Premium",     "type":"Apartment","city":"Wellington","ff":3.20,"living_fc":2.60, "bath_fc":2.50},
+  {"name":"Victoria Lane (Wellington)","tier":"Premium",     "type":"Apartment","city":"Wellington","ff":3.24,"living_fc":2.60, "bath_fc":2.40},
+  {"name":"One Tasman",                "tier":"Premium",     "type":"Apartment","city":"Wellington","ff":3.24,"living_fc":2.60, "bath_fc":2.40},
+  {"name":"30 Madden",                 "tier":"Premium",     "type":"Apartment","city":"Auckland",  "ff":3.30,"living_fc":2.70, "bath_fc":2.40},
+  {"name":"Clyde Quay",                "tier":"Luxury",      "type":"Apartment","city":"Wellington","ff":2.99,"living_fc":2.70, "bath_fc":2.40},
+  {"name":"One Market Lane",           "tier":"Luxury",      "type":"Apartment","city":"Wellington","ff":3.23,"living_fc":2.65, "bath_fc":2.40},
+  {"name":"Mayfair",                   "tier":"Luxury",      "type":"Apartment","city":"Wellington","ff":3.35,"living_fc":2.70, "bath_fc":2.40},
+  {"name":"One Saint Stephens",        "tier":"Ultra-luxury","type":"Apartment","city":"Auckland",  "ff":3.23,"living_fc":2.60, "bath_fc":2.40},
+  {"name":"Exhibit on Jervois",        "tier":"Ultra-luxury","type":"Apartment","city":"Auckland",  "ff":3.45,"living_fc":2.71, "bath_fc":2.45},
+  {"name":"Shelly Beach",              "tier":"Ultra-luxury","type":"Apartment","city":"Auckland",  "ff":3.40,"living_fc":2.88, "bath_fc":2.65}
+];
+
+const TIER_ORDER = ["Mid-Market","Premium","Luxury","Ultra-luxury"];
+const CITY_ORDER = ["Wellington","Auckland"];
+
+// Metric colours
+const METRIC = {
+  ff:       { bar: "rgba(41,91,242,0.85)",   hover: "#295BF2" },
+  living_fc:{ bar: "rgba(53,170,242,0.85)",  hover: "#35AAF2" },
+  bath_fc:  { bar: "rgba(174,235,242,0.80)", hover: "#AEEBF2" }
+};
+// Yellow variants for added developments
+const ADDED_METRIC = {
+  ff:       { bar: "rgba(245,196,0,0.90)",  hover: "#F5C400" },
+  living_fc:{ bar: "rgba(245,196,0,0.68)",  hover: "#F5C400" },
+  bath_fc:  { bar: "rgba(245,196,0,0.45)",  hover: "#F5C400" }
+};
+
+// ── ADDED SET ────────────────────────────────────────────────────────────────
+const ADDED = [];   // array of added development objects
+
+// ── SLICER STATE ─────────────────────────────────────────────────────────────
+const tiers   = TIER_ORDER.filter(t => RAW.some(d => d.tier === t));
+const types   = [...new Set(RAW.map(d => d.type))].sort();
+const cities  = CITY_ORDER.filter(c => RAW.some(d => d.city === c));
+const METRICS = ['F-F', 'Living F-C', 'Bathroom F-C'];
+const state   = { tiers: new Set(tiers), types: new Set(types), cities: new Set(cities), metrics: new Set(METRICS) };
+
+function buildSlicer(id, items, set) {
+  const el = document.getElementById(id);
+  const allBtn = document.createElement('button');
+  allBtn.className = 'slicer-btn all active';
+  allBtn.textContent = 'All';
+  allBtn.onclick = () => { items.forEach(i => set.add(i)); syncButtons(id, items, set); updateChart(); };
+  el.appendChild(allBtn);
+  items.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'slicer-btn active';
+    b.textContent = item;
+    b.dataset.val = item;
+    b.onclick = () => { set.has(item) ? set.delete(item) : set.add(item); syncButtons(id, items, set); updateChart(); };
+    el.appendChild(b);
+  });
+}
+function syncButtons(id, items, set) {
+  const el = document.getElementById(id);
+  el.querySelector('.all').classList.toggle('active', items.every(i => set.has(i)));
+  el.querySelectorAll('.slicer-btn:not(.all)').forEach(b => b.classList.toggle('active', set.has(b.dataset.val)));
+}
+buildSlicer('tier-btns',   tiers,   state.tiers);
+buildSlicer('type-btns',   types,   state.types);
+buildSlicer('city-btns',   cities,  state.cities);
+buildSlicer('metric-btns', METRICS, state.metrics);
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getFiltered() {
+  const base = RAW
+    .filter(d => state.tiers.has(d.tier) && state.types.has(d.type) && state.cities.has(d.city))
+    .sort((a, b) => {
+      const ti = TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier);
+      if (ti) return ti;
+      const ci = CITY_ORDER.indexOf(a.city) - CITY_ORDER.indexOf(b.city);
+      if (ci) return ci;
+      return a.ff - b.ff;
+    });
+  // Append added developments (sorted into their tier/city position)
+  const all = [...base];
+  ADDED.forEach(a => {
+    // Insert at correct position by tier→city→ff
+    let idx = all.length;
+    for (let i = 0; i < all.length; i++) {
+      const d = all[i];
+      const ti = TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(d.tier);
+      if (ti < 0) { idx = i; break; }
+      if (ti === 0) {
+        const ci = CITY_ORDER.indexOf(a.city) - CITY_ORDER.indexOf(d.city);
+        if (ci < 0) { idx = i; break; }
+        if (ci === 0 && a.ff < d.ff) { idx = i; break; }
+      }
+    }
+    all.splice(idx, 0, a);
+  });
+  return all;
+}
+
+function isAdded(d) { return ADDED.includes(d); }
+
+function getGroups(filtered) {
+  const groups = [];
+  if (!filtered.length) return groups;
+  let cur = { tier: filtered[0].tier, city: filtered[0].city, start: 0 };
+  for (let i = 1; i <= filtered.length; i++) {
+    const d = filtered[i];
+    if (!d || d.tier !== cur.tier || d.city !== cur.city) {
+      groups.push({ ...cur, end: i - 1 });
+      if (d) cur = { tier: d.tier, city: d.city, start: i };
+    }
+  }
+  return groups;
+}
+
+function getTierSpans(groups) {
+  if (!groups.length) return [];
+  const spans = [];
+  let cur = { tier: groups[0].tier, start: groups[0].start };
+  for (let i = 1; i <= groups.length; i++) {
+    const g = groups[i];
+    if (!g || g.tier !== cur.tier) {
+      spans.push({ ...cur, end: groups[i - 1].end });
+      if (g) cur = { tier: g.tier, start: g.start };
+    }
+  }
+  return spans;
+}
+
+// ── ADD PANEL ─────────────────────────────────────────────────────────────────
+function togglePanel() {
+  document.getElementById('panelBody').classList.toggle('open');
+  document.getElementById('panelToggle').classList.toggle('open');
+}
+
+function addDevelopment() {
+  const name     = document.getElementById('inp-name').value.trim();
+  const city     = document.getElementById('inp-city').value;
+  const tier     = document.getElementById('inp-tier').value;
+  const type     = document.getElementById('inp-type').value;
+  const ff       = parseFloat(document.getElementById('inp-ff').value);
+  const living   = parseFloat(document.getElementById('inp-living').value) || null;
+  const bath     = parseFloat(document.getElementById('inp-bath').value) || null;
+
+  if (!name) return showFeedback('Please enter a development name.', '#e74c3c');
+  if (isNaN(ff)) return showFeedback('F-F height is required.', '#e74c3c');
+
+  // Ensure not already in ADDED list with same name
+  const existIdx = ADDED.findIndex(d => d.name === name);
+  if (existIdx >= 0) ADDED.splice(existIdx, 1);
+
+  ADDED.push({ name, tier, type, city, ff, living_fc: living, bath_fc: bath, _added: true });
+
+  // Ensure tier/city appear in slicer if not already
+  if (!state.tiers.has(tier)) state.tiers.add(tier);
+  if (!state.cities.has(city)) state.cities.add(city);
+
+  document.getElementById('btn-remove').style.display = '';
+  document.getElementById('legend-added').style.display = '';
+  showFeedback(`✔ ${name} added to chart`, '#2ecc71');
+  updateChart();
+}
+
+function removeDevelopment() {
+  const name = document.getElementById('inp-name').value.trim();
+  const idx = ADDED.findIndex(d => d.name === name);
+  if (idx >= 0) ADDED.splice(idx, 1);
+  if (!ADDED.length) {
+    document.getElementById('btn-remove').style.display = 'none';
+    document.getElementById('legend-added').style.display = 'none';
+  }
+  showFeedback('Development removed.', '#AEEBF2');
+  updateChart();
+}
+
+function showFeedback(msg, color) {
+  const el = document.getElementById('add-feedback');
+  el.textContent = msg;
+  el.style.color = color;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+// ── GROUP PLUGIN ──────────────────────────────────────────────────────────────
+const groupPlugin = {
+  id: 'groupLines',
+  afterDraw(chart) {
+    const { ctx, chartArea, scales } = chart;
+    if (!scales.x || !chart.data.labels.length) return;
+    const filtered = getFiltered();
+    if (!filtered.length) return;
+
+    const groups    = getGroups(filtered);
+    const tierSpans = getTierSpans(groups);
+    const n         = filtered.length;
+    const barW      = scales.x.width / n;
+
+    const axisBottom = scales.x.bottom;
+    const GAP        = 6;
+    const ROW_H      = 16;
+
+    const cityLineY = axisBottom + GAP;
+    const cityTextY = axisBottom + GAP + ROW_H;
+    const tierLineY = axisBottom + GAP + ROW_H + 8;
+    const tierTextY = axisBottom + GAP + ROW_H + 8 + ROW_H;
+
+    ctx.save();
+
+    // 1. Thick tier separators
+    ctx.strokeStyle = '#295BF2';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    tierSpans.forEach((sp, i) => {
+      if (i === 0) return;
+      const x = scales.x.left + sp.start * barW;
+      ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, tierLineY); ctx.stroke();
+    });
+
+    // 2. Dashed city separators within tiers
+    ctx.strokeStyle = '#AEEBF2';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    groups.forEach((g, i) => {
+      if (i === 0) return;
+      if (g.tier === groups[i - 1].tier) {
+        const x = scales.x.left + g.start * barW;
+        ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, cityLineY); ctx.stroke();
+      }
+    });
+    ctx.setLineDash([]);
+
+    // 3. City label row
+    groups.forEach(g => {
+      const xLeft  = scales.x.left + g.start * barW;
+      const xRight = scales.x.left + (g.end + 1) * barW;
+      const xMid   = (xLeft + xRight) / 2;
+      ctx.fillStyle = g.city === 'Wellington' ? 'rgba(41,91,242,0.07)' : 'rgba(53,189,242,0.09)';
+      ctx.fillRect(xLeft, cityLineY, xRight - xLeft, ROW_H + 4);
+      ctx.fillStyle = g.city === 'Wellington' ? '#5580F4' : '#35BDF2';
+      ctx.font = '700 9px Segoe UI, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(g.city.toUpperCase(), xMid, cityTextY);
+    });
+
+    // 4. Tier bracket + label
+    ctx.strokeStyle = '#35AAF2';
+    ctx.lineWidth = 1;
+    tierSpans.forEach(sp => {
+      const xLeft  = scales.x.left + sp.start * barW + 4;
+      const xRight = scales.x.left + (sp.end + 1) * barW - 4;
+      const xMid   = (xLeft + xRight) / 2;
+      ctx.beginPath(); ctx.moveTo(xLeft, tierLineY); ctx.lineTo(xRight, tierLineY); ctx.stroke();
+      ctx.fillStyle = '#AEEBF2';
+      ctx.font = '600 9px Segoe UI, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(sp.tier.toUpperCase(), xMid, tierTextY);
+    });
+
+    ctx.restore();
+  }
+};
+
+Chart.register(groupPlugin);
+
+// ── CHART ─────────────────────────────────────────────────────────────────────
+const myChart = new Chart(document.getElementById('myChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: [],
+    datasets: [
+      {
+        label: 'Floor-to-Floor (F-F)',
+        data: [],
+        backgroundColor: [],
+        hoverBackgroundColor: [],
+        borderRadius: 3,
+        borderSkipped: false
+      },
+      {
+        label: 'Living F-to-C',
+        data: [],
+        backgroundColor: [],
+        hoverBackgroundColor: [],
+        borderRadius: 3,
+        borderSkipped: false
+      },
+      {
+        label: 'Bathroom F-to-C',
+        data: [],
+        backgroundColor: [],
+        hoverBackgroundColor: [],
+        borderRadius: 3,
+        borderSkipped: false
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: { padding: { bottom: 55 } },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: items => items[0]?.label || '',
+          label: item => {
+            const metric = ['F-F','Living F-C','Bathroom F-C'][item.datasetIndex];
+            return item.raw !== null ? ` ${metric}: ${Number(item.raw).toFixed(2)}m` : ` ${metric}: No data`;
+          },
+          afterBody: items => {
+            if (!items.length) return [];
+            const d = getFiltered()[items[0].dataIndex];
+            if (!d) return [];
+            const tag = isAdded(d) ? ' ★ Added' : '';
+            return [``, ` City: ${d.city}`, ` Tier: ${d.tier}`, ` Type: ${d.type}${tag}`];
+          }
+        },
+        backgroundColor: '#041926',
+        titleColor: '#AEEBF2',
+        bodyColor: '#fff',
+        titleFont: { size: 12, weight: '700' },
+        bodyFont: { size: 11 },
+        padding: 10,
+        cornerRadius: 6
+      }
+    },
+    scales: {
+      x: {
+        ticks: { maxRotation: 45, minRotation: 30, font: { size: 9.5 }, color: '#AEEBF2' },
+        grid: { display: false },
+        border: { color: '#1a3a52' }
+      },
+      y: {
+        min: 2.0,
+        max: 3.7,
+        title: { display: true, text: 'Height (m)', font: { size: 11, weight: '600' }, color: '#35AAF2' },
+        ticks: {
+          font: { size: 10 }, color: '#AEEBF2', stepSize: 0.2,
+          callback: val => val.toFixed(1) + 'm'
+        },
+        grid: { color: 'rgba(53,170,242,0.12)' },
+        border: { color: '#1a3a52' }
+      }
+    }
+  }
+});
+
+// ── UPDATE ────────────────────────────────────────────────────────────────────
+function avg(arr) {
+  const vals = arr.filter(v => v !== null && v !== undefined);
+  return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+}
+
+function updateChart() {
+  const filtered = getFiltered();
+
+  const ffBg       = [], ffHov    = [];
+  const livBg      = [], livHov   = [];
+  const bathBg     = [], bathHov  = [];
+
+  filtered.forEach(d => {
+    const m = isAdded(d) ? ADDED_METRIC : METRIC;
+    ffBg.push(m.ff.bar);       ffHov.push(m.ff.hover);
+    livBg.push(m.living_fc.bar); livHov.push(m.living_fc.hover);
+    bathBg.push(m.bath_fc.bar);  bathHov.push(m.bath_fc.hover);
+  });
+
+  myChart.data.labels = filtered.map(d => d.name);
+  myChart.data.datasets[0].data = filtered.map(d => d.ff);
+  myChart.data.datasets[1].data = filtered.map(d => d.living_fc);
+  myChart.data.datasets[2].data = filtered.map(d => d.bath_fc);
+  myChart.data.datasets[0].backgroundColor      = ffBg;
+  myChart.data.datasets[0].hoverBackgroundColor  = ffHov;
+  myChart.data.datasets[1].backgroundColor      = livBg;
+  myChart.data.datasets[1].hoverBackgroundColor  = livHov;
+  myChart.data.datasets[2].backgroundColor      = bathBg;
+  myChart.data.datasets[2].hoverBackgroundColor  = bathHov;
+
+  // Metric slicer: hide/show datasets
+  myChart.data.datasets[0].hidden = !state.metrics.has('F-F');
+  myChart.data.datasets[1].hidden = !state.metrics.has('Living F-C');
+  myChart.data.datasets[2].hidden = !state.metrics.has('Bathroom F-C');
+
+  myChart.update('none');
+
+  document.getElementById('stat-total').textContent     = filtered.length;
+  const avgFF = avg(filtered.map(d => d.ff));
+  document.getElementById('stat-avg-ff').textContent    = avgFF !== null ? avgFF.toFixed(2) + 'm' : '—';
+  const avgLiv = avg(filtered.map(d => d.living_fc));
+  document.getElementById('stat-avg-living').textContent = avgLiv !== null ? avgLiv.toFixed(2) + 'm' : '—';
+  const avgBath = avg(filtered.map(d => d.bath_fc));
+  document.getElementById('stat-avg-bath').textContent   = avgBath !== null ? avgBath.toFixed(2) + 'm' : '—';
+}
+
+updateChart();
+</script>
+</body>
+</html>

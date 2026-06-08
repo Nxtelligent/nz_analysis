@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Median Floor Area — Grouped Bar Chart</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── Palette: #295BF2 | #041926 | #35AAF2 | #35BDF2 | #AEEBF2 ── */
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #041926; min-height: 100vh; padding: 24px; color: #AEEBF2; }
+  h1 { text-align: center; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #AEEBF2; margin-bottom: 20px; }
+  .container { max-width: 1440px; margin: 0 auto; }
+
+  .slicers { display: flex; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .slicer-group { background: #0b2436; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 5px rgba(0,0,0,0.4); flex: 1; min-width: 160px; border-top: 3px solid #295BF2; }
+  .slicer-group label { display: block; font-size: 0.63rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #35BDF2; margin-bottom: 8px; }
+  .slicer-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .slicer-btn { padding: 4px 11px; border: 1.5px solid #35AAF2; border-radius: 20px; background: transparent; font-size: 0.76rem; font-weight: 500; color: #AEEBF2; cursor: pointer; transition: all 0.12s ease; white-space: nowrap; }
+  .slicer-btn:hover { background: rgba(53,170,242,0.12); }
+  .slicer-btn.active { background: #295BF2; border-color: #295BF2; color: #fff; }
+  .slicer-btn.all { font-size: 0.7rem; opacity: 0.75; }
+
+  /* Bed type buttons use their dataset colours when active */
+  .bed-btn-1.active { background: rgba(242,252,253,0.85); border-color: #F2FCFD; color: #041926; }
+  .bed-btn-2.active { background: rgba(174,235,242,0.6);  border-color: #AEEBF2; color: #041926; }
+  .bed-btn-3.active { background: rgba(53,189,242,0.85);  border-color: #35BDF2; }
+  .bed-btn-4.active { background: rgba(53,170,242,0.85);  border-color: #35AAF2; }
+  .bed-btn-5.active { background: rgba(41,91,242,0.9);    border-color: #295BF2; }
+
+  /* ── Stats bar ── */
+  .stats-bar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .stat-card { background: #0b2436; border-radius: 8px; padding: 12px 18px; flex: 1; min-width: 100px; text-align: center; border-bottom: 2.5px solid #295BF2; box-shadow: 0 1px 5px rgba(0,0,0,0.4); }
+  .stat-value { font-size: 1.35rem; font-weight: 800; color: #35BDF2; line-height: 1.1; letter-spacing: -0.01em; }
+  .stat-label { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: rgba(174,235,242,0.55); margin-top: 4px; }
+
+  .chart-wrap { background: #0b2436; border-radius: 10px; padding: 20px 20px 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+  .chart-canvas-wrap { position: relative; height: 440px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Median Floor Area by Bedroom Type &amp; Development</h1>
+
+  <div class="slicers">
+
+    <!-- Tier -->
+    <div class="slicer-group">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <label style="margin-bottom:0">Tier</label>
+        <div style="display:flex;gap:4px">
+          <button class="slicer-btn active" id="btn-tierfilter-on"  onclick="setTierFilter(true)"  style="padding:2px 8px;font-size:0.68rem">On</button>
+          <button class="slicer-btn"        id="btn-tierfilter-off" onclick="setTierFilter(false)" style="padding:2px 8px;font-size:0.68rem">Off</button>
+        </div>
+      </div>
+      <div class="slicer-buttons" id="tier-btns"></div>
+    </div>
+
+    <!-- City -->
+    <div class="slicer-group">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <label style="margin-bottom:0">City</label>
+        <div style="display:flex;gap:4px">
+          <button class="slicer-btn active" id="btn-citygroup-on"  onclick="setCityGrouping(true)"  style="padding:2px 8px;font-size:0.68rem">On</button>
+          <button class="slicer-btn"        id="btn-citygroup-off" onclick="setCityGrouping(false)" style="padding:2px 8px;font-size:0.68rem">Off</button>
+        </div>
+      </div>
+      <div class="slicer-buttons" id="city-btns"></div>
+    </div>
+
+    <!-- Bed Types -->
+    <div class="slicer-group">
+      <label>Bedroom Type</label>
+      <div class="slicer-buttons">
+        <button class="slicer-btn bed-btn-1 active" id="bed-btn-1" onclick="toggleBed(1)">1 Bed</button>
+        <button class="slicer-btn bed-btn-2 active" id="bed-btn-2" onclick="toggleBed(2)">2 Bed</button>
+        <button class="slicer-btn bed-btn-3 active" id="bed-btn-3" onclick="toggleBed(3)">3 Bed</button>
+        <button class="slicer-btn bed-btn-4 active" id="bed-btn-4" onclick="toggleBed(4)">4 Bed</button>
+        <button class="slicer-btn bed-btn-5 active" id="bed-btn-5" onclick="toggleBed(5)">5 Bed</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ADD / EDIT DEVELOPMENT PANEL ──────────────────────────────── -->
+  <div id="add-panel" style="background:#0b2436;border-radius:10px;margin-bottom:18px;border-left:3px solid #FFD600;box-shadow:0 1px 5px rgba(0,0,0,0.4);overflow:hidden;">
+    <div onclick="toggleAddPanel()" style="cursor:pointer;padding:11px 16px;display:flex;align-items:center;justify-content:space-between;user-select:none;">
+      <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;color:#FFD600"><span style="color:#8B5CF6;margin-right:6px;font-size:0.85rem">＋</span>Add / Edit Development</span>
+      <span id="add-panel-arrow" style="color:#FFD600;font-size:0.75rem;transition:transform 0.2s;transform:rotate(180deg)">▲</span>
+    </div>
+    <div id="add-panel-body" style="padding:0 16px 16px;display:none;">
+
+      <!-- Row 1: name / city / tier / type / year -->
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;flex-direction:column;gap:4px;flex:2;min-width:140px;">
+          <label style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#FFD600">Development Name</label>
+          <input id="ap-name" type="text" value="Kelburn Residence" oninput="syncRemoveBtn()"
+            style="background:#041926;border:1.5px solid #FFD600;border-radius:6px;padding:6px 9px;color:#fff;font-size:0.8rem;outline:none;" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <label style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35BDF2">City</label>
+          <select id="ap-city" style="background:#041926;border:1.5px solid #35AAF2;border-radius:6px;padding:6px 9px;color:#AEEBF2;font-size:0.8rem;outline:none;">
+            <option>Wellington</option><option>Auckland</option><option>Tauranga</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <label style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35BDF2">Tier</label>
+          <select id="ap-tier" style="background:#041926;border:1.5px solid #35AAF2;border-radius:6px;padding:6px 9px;color:#AEEBF2;font-size:0.8rem;outline:none;">
+            <option>Mid-Market</option><option>Premium</option><option selected>Luxury</option><option>Ultra-luxury</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <label style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35BDF2">Type</label>
+          <select id="ap-type" style="background:#041926;border:1.5px solid #35AAF2;border-radius:6px;padding:6px 9px;color:#AEEBF2;font-size:0.8rem;outline:none;">
+            <option>Apartment</option><option>Townhouse</option><option>Mixed</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Row 2: bed type grid -->
+      <div style="background:#041926;border-radius:8px;padding:12px;margin-bottom:12px;">
+        <div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:8px;align-items:center;">
+          <!-- header -->
+          <div></div>
+          <div style="text-align:center;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#F2FCFD">1 Bed</div>
+          <div style="text-align:center;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#AEEBF2">2 Bed</div>
+          <div style="text-align:center;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35BDF2">3 Bed</div>
+          <div style="text-align:center;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35AAF2">4 Bed</div>
+          <div style="text-align:center;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#295BF2">5 Bed</div>
+          <!-- count row -->
+          <div style="font-size:0.6rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(174,235,242,0.5)"># Units</div>
+          <input id="ap-b1c" type="number" min="0" value="0" oninput="syncTotal()" style="background:#0b2436;border:1.5px solid rgba(242,252,253,0.3);border-radius:5px;padding:5px 6px;color:#F2FCFD;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b2c" type="number" min="0" value="0" oninput="syncTotal()" style="background:#0b2436;border:1.5px solid rgba(174,235,242,0.3);border-radius:5px;padding:5px 6px;color:#AEEBF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b3c" type="number" min="0" value="0" oninput="syncTotal()" style="background:#0b2436;border:1.5px solid rgba(53,189,242,0.3);border-radius:5px;padding:5px 6px;color:#35BDF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b4c" type="number" min="0" value="0" oninput="syncTotal()" style="background:#0b2436;border:1.5px solid rgba(53,170,242,0.3);border-radius:5px;padding:5px 6px;color:#35AAF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b5c" type="number" min="0" value="0" oninput="syncTotal()" style="background:#0b2436;border:1.5px solid rgba(41,91,242,0.3);border-radius:5px;padding:5px 6px;color:#295BF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <!-- area row -->
+          <div style="font-size:0.6rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(174,235,242,0.5)">Med m²</div>
+          <input id="ap-b1a" type="number" min="0" placeholder="—" style="background:#0b2436;border:1.5px solid rgba(242,252,253,0.3);border-radius:5px;padding:5px 6px;color:#F2FCFD;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b2a" type="number" min="0" placeholder="—" style="background:#0b2436;border:1.5px solid rgba(174,235,242,0.3);border-radius:5px;padding:5px 6px;color:#AEEBF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b3a" type="number" min="0" placeholder="—" style="background:#0b2436;border:1.5px solid rgba(53,189,242,0.3);border-radius:5px;padding:5px 6px;color:#35BDF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b4a" type="number" min="0" placeholder="—" style="background:#0b2436;border:1.5px solid rgba(53,170,242,0.3);border-radius:5px;padding:5px 6px;color:#35AAF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+          <input id="ap-b5a" type="number" min="0" placeholder="—" style="background:#0b2436;border:1.5px solid rgba(41,91,242,0.3);border-radius:5px;padding:5px 6px;color:#295BF2;font-size:0.8rem;outline:none;text-align:center;width:100%;" />
+        </div>
+      </div>
+
+      <!-- Row 3: total units + button -->
+      <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
+        <div style="display:flex;flex-direction:column;gap:4px;width:100px;">
+          <label style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#35BDF2">Total Units</label>
+          <input id="ap-n" type="number" min="0" value="0" readonly
+            style="background:#041926;border:1.5px solid #35AAF2;border-radius:6px;padding:6px 9px;color:#AEEBF2;font-size:0.8rem;outline:none;width:100%;opacity:0.7;cursor:default;" />
+        </div>
+        <button onclick="addDevToChart()"
+          style="background:#FFD600;border:none;border-radius:6px;padding:8px 22px;font-size:0.8rem;font-weight:700;letter-spacing:0.06em;color:#041926;cursor:pointer;white-space:nowrap;">
+          Add to Chart
+        </button>
+        <button id="btn-remove" onclick="removeDevFromChart()"
+          style="display:none;background:transparent;border:1.5px solid #E05252;border-radius:6px;padding:8px 18px;font-size:0.8rem;font-weight:700;letter-spacing:0.06em;color:#E05252;cursor:pointer;white-space:nowrap;">
+          Remove
+        </button>
+        <div id="ap-msg" style="font-size:0.72rem;color:#35BDF2;opacity:0;transition:opacity 0.3s;"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-canvas-wrap">
+      <canvas id="myChart"></canvas>
+    </div>
+    <div id="legend-bar" style="display:flex;justify-content:center;gap:22px;padding:10px 0 2px;flex-wrap:wrap;border-top:1px solid rgba(53,170,242,0.12);margin-top:10px;"></div>
+  </div>
+
+  <div class="stats-bar" id="stats-bar" style="margin-top:14px;margin-bottom:0"></div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const TIER_ORDER = ["Mid-Market","Premium","Luxury","Ultra-luxury"];
+const CITY_ORDER = ["Wellington","Auckland","Tauranga"];
+const CITY_CLR   = { Auckland: "#35BDF2", Wellington: "#5580F4", Tauranga: "#AEEBF2" };
+
+const RAW = [
+  { name:"One Market Lane",           tier:"Luxury",       type:"Apartment", city:"Wellington", year:2015, n:42,  b1c:0,  b1a:null, b2c:29, b2a:112, b3c:11, b3a:181, b4c:2,  b4a:258, b5c:0, b5a:null },
+  { name:"Clyde Quay",                tier:"Luxury",       type:"Apartment", city:"Wellington", year:2014, n:76,  b1c:1,  b1a:71,   b2c:42, b2a:119, b3c:23, b3a:172, b4c:10, b4a:250, b5c:0, b5a:null },
+  { name:"Outlook Mission Bay",       tier:"Premium",      type:"Apartment", city:"Auckland",   year:2019, n:43,  b1c:11, b1a:49,   b2c:10, b2a:99,  b3c:19, b3a:119, b4c:3,  b4a:205, b5c:0, b5a:null },
+  { name:"30 Madden",                 tier:"Premium",      type:"Apartment", city:"Auckland",   year:2021, n:143, b1c:50, b1a:52,   b2c:52, b2a:90,  b3c:34, b3a:136, b4c:5,  b4a:190, b5c:2, b5a:254  },
+  { name:"Wynyard Central (Pavilion)",tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2018, n:26,  b1c:3,  b1a:46,   b2c:21, b2a:91,  b3c:2,  b3a:126, b4c:0,  b4a:null,b5c:0, b5a:null },
+  { name:"Victoria Lane (Auckland)",  tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2023, n:23,  b1c:0,  b1a:null, b2c:3,  b2a:109, b3c:11, b3a:160, b4c:5,  b4a:208, b5c:4, b5a:265  },
+  { name:"Catalina Bay Apartment",    tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2024, n:77,  b1c:21, b1a:52,   b2c:34, b2a:97,  b3c:21, b3a:145, b4c:1,  b4a:208, b5c:0, b5a:null },
+  { name:"Jervois Apartments",        tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2021, n:8,   b1c:0,  b1a:null, b2c:0,  b2a:null,b3c:7,  b3a:165, b4c:0,  b4a:null,b5c:1, b5a:290  },
+  { name:"Elm Apartment",             tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2022, n:13,  b1c:0,  b1a:null, b2c:3,  b2a:101, b3c:8,  b3a:162, b4c:1,  b4a:191, b5c:1, b5a:535  },
+  { name:"York House",                tier:"Luxury",       type:"Apartment", city:"Auckland",   year:2026, n:44,  b1c:12, b1a:81,   b2c:26, b2a:116, b3c:6,  b3a:214, b4c:0,  b4a:null,b5c:0, b5a:null },
+  { name:"Edition",                   tier:"Ultra-luxury", type:"Apartment", city:"Auckland",   year:2024, n:19,  b1c:0,  b1a:null, b2c:5,  b2a:101, b3c:8,  b3a:149, b4c:5,  b4a:233, b5c:1, b5a:340  },
+  { name:"One Saint Stephens",        tier:"Ultra-luxury", type:"Apartment", city:"Auckland",   year:2024, n:28,  b1c:0,  b1a:null, b2c:3,  b2a:109, b3c:16, b3a:160, b4c:8,  b4a:222, b5c:1, b5a:306  },
+];
+
+// Developments highlighted in yellow as comparison/benchmark
+const COMPARISON_DEVS = new Set(['Kelburn Residence']);
+const COMPARISON_CLR  = '#FFD600';
+
+// Yellow shades per bed type for comparison bars (light → dark)
+const COMPARISON_BED = {
+  1: { color:'#FFE566', bg:'rgba(255,229,102,0.85)', hbg:'rgba(255,229,102,1)' },
+  2: { color:'#FFD600', bg:'rgba(255,214,0,0.85)',   hbg:'rgba(255,214,0,1)'   },
+  3: { color:'#F5B800', bg:'rgba(245,184,0,0.85)',   hbg:'rgba(245,184,0,1)'   },
+  4: { color:'#D99000', bg:'rgba(217,144,0,0.85)',   hbg:'rgba(217,144,0,1)'   },
+  5: { color:'#B87000', bg:'rgba(184,112,0,0.85)',   hbg:'rgba(184,112,0,1)'   },
+};
+
+const BED_CFG = [
+  { id:1, label:'1 Bed', ck:'b1c', ak:'b1a', color:'#F2FCFD', bg:'rgba(242,252,253,0.75)', hbg:'rgba(242,252,253,1)'  },
+  { id:2, label:'2 Bed', ck:'b2c', ak:'b2a', color:'#AEEBF2', bg:'rgba(174,235,242,0.75)', hbg:'rgba(174,235,242,1)'  },
+  { id:3, label:'3 Bed', ck:'b3c', ak:'b3a', color:'#35BDF2', bg:'rgba(53,189,242,0.75)',  hbg:'rgba(53,189,242,1)'   },
+  { id:4, label:'4 Bed', ck:'b4c', ak:'b4a', color:'#35AAF2', bg:'rgba(53,170,242,0.75)',  hbg:'rgba(53,170,242,1)'   },
+  { id:5, label:'5 Bed', ck:'b5c', ak:'b5a', color:'#295BF2', bg:'rgba(41,91,242,0.75)',   hbg:'rgba(41,91,242,1)'    },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const tiers  = TIER_ORDER.filter(t => RAW.some(d => d.tier === t));
+const cities = CITY_ORDER.filter(c => RAW.some(d => d.city === c));
+const state  = { tiers: new Set(tiers), cities: new Set(cities), beds: new Set([1,2,3,4,5]), tierGrouping: true, cityGrouping: true };
+
+function setTierFilter(on) {
+  state.tierGrouping = on;
+  document.getElementById('btn-tierfilter-on').classList.toggle('active', on);
+  document.getElementById('btn-tierfilter-off').classList.toggle('active', !on);
+  const el = document.getElementById('tier-btns');
+  if (on) { el.style.display = 'flex'; }
+  else { tiers.forEach(t => state.tiers.add(t)); syncBtns('tier-btns', tiers, state.tiers); el.style.display = 'none'; }
+  updateChart();
+}
+
+function setCityGrouping(on) {
+  state.cityGrouping = on;
+  document.getElementById('btn-citygroup-on').classList.toggle('active', on);
+  document.getElementById('btn-citygroup-off').classList.toggle('active', !on);
+  const el = document.getElementById('city-btns');
+  if (on) { el.style.display = 'flex'; }
+  else { cities.forEach(c => state.cities.add(c)); syncBtns('city-btns', cities, state.cities); el.style.display = 'none'; }
+  updateChart();
+}
+
+function toggleBed(id) {
+  state.beds.has(id) ? state.beds.delete(id) : state.beds.add(id);
+  document.getElementById(`bed-btn-${id}`).classList.toggle('active', state.beds.has(id));
+  updateChart();
+}
+
+function buildSlicer(id, items, set) {
+  const el = document.getElementById(id);
+  const ab = document.createElement('button');
+  ab.className = 'slicer-btn all active'; ab.textContent = 'All';
+  ab.onclick = () => { items.forEach(i => set.add(i)); syncBtns(id, items, set); updateChart(); };
+  el.appendChild(ab);
+  items.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'slicer-btn active'; b.textContent = item; b.dataset.val = item;
+    b.onclick = () => { set.has(item) ? set.delete(item) : set.add(item); syncBtns(id, items, set); updateChart(); };
+    el.appendChild(b);
+  });
+}
+function syncBtns(id, items, set) {
+  const el = document.getElementById(id);
+  el.querySelector('.all').classList.toggle('active', items.every(i => set.has(i)));
+  el.querySelectorAll('.slicer-btn:not(.all)').forEach(b => b.classList.toggle('active', set.has(b.dataset.val)));
+}
+
+buildSlicer('tier-btns',  tiers,  state.tiers);
+buildSlicer('city-btns',  cities, state.cities);
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function isTierGrouped() { return state.tierGrouping; }
+function isCityGrouped() { return state.cityGrouping && cities.every(c => state.cities.has(c)); }
+
+function getFiltered() {
+  return RAW
+    .filter(d => {
+      if (!state.tiers.has(d.tier) || !state.cities.has(d.city)) return false;
+      // Always include comparison/benchmark developments
+      if (COMPARISON_DEVS.has(d.name)) return true;
+      // Drop development if it has no data for any currently selected bed type
+      return BED_CFG.some(b => state.beds.has(b.id) && d[b.ck] > 0 && d[b.ak] != null);
+    })
+    .sort((a, b) => {
+      if (isTierGrouped()) { const ti = TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier); if (ti) return ti; }
+      if (isCityGrouped()) { const ci = CITY_ORDER.indexOf(a.city) - CITY_ORDER.indexOf(b.city); if (ci) return ci; }
+      return a.n - b.n;
+    });
+}
+
+function getGroups(filtered) {
+  const groups = []; if (!filtered.length) return groups;
+  const tg = isTierGrouped(), cg = isCityGrouped();
+  if (!tg && !cg) return groups;
+  const key  = d => [tg ? d.tier : '', cg ? d.city : ''].join('||');
+  const meta = d => ({ tier: tg ? d.tier : null, city: cg ? d.city : null });
+  let cur = { ...meta(filtered[0]), start: 0 };
+  for (let i = 1; i <= filtered.length; i++) {
+    const d = filtered[i];
+    if (!d || key(d) !== key(filtered[cur.start])) {
+      groups.push({ ...cur, end: i - 1 });
+      if (d) cur = { ...meta(d), start: i };
+    }
+  }
+  return groups;
+}
+
+function getTierSpans(groups) {
+  const spans = []; if (!groups.length) return spans;
+  let cur = { tier: groups[0].tier, start: groups[0].start };
+  for (let i = 1; i <= groups.length; i++) {
+    const g = groups[i];
+    if (!g || g.tier !== cur.tier) { spans.push({ ...cur, end: groups[i-1].end }); if (g) cur = { tier: g.tier, start: g.start }; }
+  }
+  return spans;
+}
+
+function getCitySpans(groups) {
+  const spans = []; if (!groups.length) return spans;
+  const kf = g => `${g.tier}||${g.city}`;
+  let cur = { tier: groups[0].tier, city: groups[0].city, start: groups[0].start };
+  for (let i = 1; i <= groups.length; i++) {
+    const g = groups[i];
+    if (!g || kf(g) !== kf(cur)) { spans.push({ ...cur, end: groups[i-1].end }); if (g) cur = { tier: g.tier, city: g.city, start: g.start }; }
+  }
+  return spans;
+}
+
+// ── GROUP + VALUE LABELS PLUGIN ───────────────────────────────────────────────
+const groupPlugin = {
+  id: 'groupLines',
+  afterDraw(chart) {
+    const { ctx, chartArea, scales } = chart;
+    if (!scales.x || !scales.y) return;
+    const filtered = getFiltered(); if (!filtered.length) return;
+    const tg = isTierGrouped(), cg = isCityGrouped();
+    const groups    = getGroups(filtered);
+    const tierSpans = tg ? getTierSpans(groups) : [];
+    const citySpans = cg ? getCitySpans(groups) : [];
+
+    const N = filtered.length;
+    const { left, right } = chartArea;
+    const step = (right - left) / N;
+    // Center of bar cluster for dev index i
+    const cx = i => left + step * (i + 0.5);
+    // Left edge of gap between dev i and i+1
+    const gapX = i => left + step * (i + 1);
+
+    const axisBottom = scales.x.bottom;
+    const GAP = 6, ROW_H = 16;
+    const cityRowH = cg ? ROW_H + 8 : 0;
+    const cityLineY = axisBottom + GAP, cityTextY = axisBottom + GAP + ROW_H;
+    const tierLineY = axisBottom + GAP + cityRowH, tierTextY = axisBottom + GAP + cityRowH + ROW_H;
+
+    ctx.save();
+
+    // ── Comparison development column highlight ──
+    filtered.forEach((d, i) => {
+      if (!COMPARISON_DEVS.has(d.name)) return;
+      const xLeft  = left + step * i;
+      const xRight = left + step * (i + 1);
+      // Faint yellow background
+      ctx.fillStyle = 'rgba(255,214,0,0.06)';
+      ctx.fillRect(xLeft, chartArea.top, xRight - xLeft, chartArea.bottom - chartArea.top);
+      // Yellow side borders
+      ctx.strokeStyle = 'rgba(255,214,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(xLeft,  chartArea.top); ctx.lineTo(xLeft,  chartArea.bottom); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xRight, chartArea.top); ctx.lineTo(xRight, chartArea.bottom); ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // ── Tier separators ──
+    if (tg) {
+      ctx.strokeStyle = '#295BF2'; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+      tierSpans.forEach((sp, i) => {
+        if (!i) return;
+        const x = gapX(sp.start - 1);
+        ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, tierLineY); ctx.stroke();
+      });
+    }
+
+    // ── City separators + shading ──
+    if (cg && citySpans.length) {
+      ctx.strokeStyle = '#AEEBF2'; ctx.lineWidth = 1; ctx.setLineDash([3,4]);
+      citySpans.forEach((sp, i) => {
+        if (!i) return;
+        if (!tg || sp.tier === citySpans[i-1].tier) {
+          const x = gapX(sp.start - 1);
+          ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, cityLineY); ctx.stroke();
+        }
+      });
+      ctx.setLineDash([]);
+      citySpans.forEach(sp => {
+        const xL = gapX(sp.start - 1), xR = gapX(sp.end), xM = cx(sp.start) + (cx(sp.end) - cx(sp.start)) / 2 + step / 2;
+        const adjustedXM = (xL + xR) / 2;
+        ctx.fillStyle = sp.city === 'Wellington' ? 'rgba(41,91,242,0.07)' : sp.city === 'Auckland' ? 'rgba(53,189,242,0.09)' : 'rgba(174,235,242,0.15)';
+        ctx.fillRect(xL, cityLineY, xR - xL, ROW_H + 4);
+        ctx.fillStyle = CITY_CLR[sp.city] || '#AEEBF2';
+        ctx.font = '700 9px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(sp.city.toUpperCase(), adjustedXM, cityTextY);
+      });
+    }
+    ctx.setLineDash([]);
+
+    // ── Tier brackets + labels ──
+    if (tg) {
+      ctx.strokeStyle = '#35AAF2'; ctx.lineWidth = 1;
+      tierSpans.forEach(sp => {
+        const xL = gapX(sp.start - 1) + 4, xR = gapX(sp.end) - 4;
+        const xM = (xL + xR) / 2;
+        ctx.beginPath(); ctx.moveTo(xL, tierLineY); ctx.lineTo(xR, tierLineY); ctx.stroke();
+        ctx.fillStyle = '#AEEBF2'; ctx.font = '600 9px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(sp.tier.toUpperCase(), xM, tierTextY);
+      });
+    }
+
+    // ── n= labels above each cluster ──
+    ctx.font = '600 9px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+    filtered.forEach((d, i) => {
+      ctx.fillStyle = COMPARISON_DEVS.has(d.name) ? 'rgba(255,214,0,0.85)' : 'rgba(174,235,242,0.45)';
+      ctx.fillText(d.n > 0 ? `n=${d.n}` : 'TBC', cx(i), chartArea.top - 4);
+    });
+
+    // ── Bar value labels ──
+    const visibleDatasets = chart.data.datasets.filter((_, di) => !chart.getDatasetMeta(di).hidden);
+    const showLabels = N <= 8 || visibleDatasets.length <= 3;
+
+    if (showLabels) {
+      ctx.font = '600 8px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+      chart.data.datasets.forEach((ds, di) => {
+        const meta = chart.getDatasetMeta(di);
+        if (meta.hidden) return;
+        meta.data.forEach((bar, bi) => {
+          const val = ds.data[bi];
+          if (val == null) return;
+          const barW = bar.width || 0;
+          if (barW < 10) return;        // skip label if bar is too narrow
+          const isComp = COMPARISON_DEVS.has(filtered[bi]?.name);
+          const bCfg   = BED_CFG.find(b => b.label === ds.label);
+          ctx.fillStyle = isComp ? (COMPARISON_BED[bCfg?.id]?.color || '#FFD600') : (Array.isArray(ds.borderColor) ? ds.borderColor[bi] : ds.borderColor) || '#AEEBF2';
+          ctx.fillText(`${val}`, bar.x, bar.y - 5);
+        });
+      });
+    }
+
+    // ── Wtd avg line — only when exactly one bed type is visible ──
+    if (state.beds.size === 1) {
+      const bedId = [...state.beds][0];
+      const b     = BED_CFG.find(x => x.id === bedId);
+      if (b) {
+        let sumW = 0, sumN = 0;
+        filtered.forEach(d => {
+          const c = d[b.ck], a = d[b.ak];
+          if (c > 0 && a != null) { sumW += c * a; sumN += c; }
+        });
+        if (sumN > 0) {
+          const avg  = sumW / sumN;
+          const yPx  = scales.y.getPixelForValue(avg);
+          const { left, right } = chartArea;
+
+          // Dashed line
+          ctx.save();
+          ctx.strokeStyle = '#FFD600';
+          ctx.lineWidth   = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(left,  yPx);
+          ctx.lineTo(right - 52, yPx);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Label pill on the right
+          const label   = `${Math.round(avg)} m²`;
+          ctx.font      = '700 10px Segoe UI, Arial, sans-serif';
+          const tw      = ctx.measureText(label).width;
+          const pw      = tw + 10, ph = 16, px = right - pw - 2, py = yPx - ph / 2;
+          ctx.fillStyle = '#FFD600';
+          ctx.beginPath();
+          ctx.roundRect(px, py, pw, ph, 4);
+          ctx.fill();
+          ctx.fillStyle = '#041926';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, px + pw / 2, yPx);
+          ctx.restore();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+};
+
+// ── CHART ─────────────────────────────────────────────────────────────────────
+const myChart = new Chart(document.getElementById('myChart').getContext('2d'), {
+  type: 'bar',
+  data: { labels: [], datasets: [] },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: { padding: { bottom: 55, top: 22 } },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: items => items[0]?.label || '',
+          label: item => {
+            const raw = item.dataset._rawData?.[item.dataIndex];
+            if (!raw?.area) return '';
+            return [` ${item.dataset.label}:  ${raw.area} m²  (${raw.count} unit${raw.count !== 1 ? 's' : ''})`];
+          }
+        },
+        backgroundColor: '#041926', titleColor: '#AEEBF2', bodyColor: '#fff',
+        titleFont: { size: 11, weight: '700' }, bodyFont: { size: 11 }, padding: 10, cornerRadius: 6,
+        filter: item => item.raw != null
+      }
+    },
+    scales: {
+      x: {
+        ticks: {
+          maxRotation: 38, minRotation: 28,
+          font: { size: 9.5 },
+          color: ctx => COMPARISON_DEVS.has(ctx.tick?.label) ? COMPARISON_CLR : '#AEEBF2',
+          padding: 4
+        },
+        grid: { display: false },
+        border: { color: '#1a3a52' }
+      },
+      y: {
+        beginAtZero: true,
+        title: { display: true, text: 'Median Floor Area (m²)', font: { size: 11, weight: '600' }, color: '#35AAF2' },
+        ticks: { font: { size: 10 }, color: '#AEEBF2', callback: v => `${v} m²` },
+        grid: { color: 'rgba(53,170,242,0.1)' },
+        border: { color: '#1a3a52' }
+      }
+    }
+  },
+  plugins: [groupPlugin]
+});
+
+// ── STATS BAR ─────────────────────────────────────────────────────────────────
+function updateStats(filtered) {
+  const devCount   = filtered.length;
+  const totalUnits = filtered.reduce((s, d) => s + d.n, 0);
+
+  // Weighted avg median floor area per visible bed type
+  const bedStats = BED_CFG
+    .filter(b => state.beds.has(b.id))
+    .map(b => {
+      let sumW = 0, sumN = 0;
+      filtered.forEach(d => {
+        const c = d[b.ck], a = d[b.ak];
+        if (c > 0 && a != null) { sumW += c * a; sumN += c; }
+      });
+      return { label: b.label, avg: sumN > 0 ? Math.round(sumW / sumN) : null, color: b.color };
+    });
+
+  const bar  = document.getElementById('stats-bar');
+  let   html = '';
+
+  html += `<div class="stat-card">
+    <div class="stat-value">${devCount}</div>
+    <div class="stat-label">Developments</div>
+  </div>`;
+
+  html += `<div class="stat-card">
+    <div class="stat-value">${totalUnits.toLocaleString()}</div>
+    <div class="stat-label">Total Units</div>
+  </div>`;
+
+  bedStats.forEach(b => {
+    const val = b.avg != null ? `${b.avg} m²` : '—';
+    html += `<div class="stat-card" style="border-bottom-color:${b.color}">
+      <div class="stat-value" style="color:${b.color}">${val}</div>
+      <div class="stat-label">Wtd Avg ${b.label}</div>
+    </div>`;
+  });
+
+  bar.innerHTML = html;
+}
+
+// ── LEGEND ────────────────────────────────────────────────────────────────────
+function updateLegend() {
+  const bar = document.getElementById('legend-bar');
+  bar.innerHTML = BED_CFG
+    .filter(b => state.beds.has(b.id))
+    .map(b => `<span style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:${b.color};font-weight:600;letter-spacing:0.03em">
+      <span style="width:11px;height:11px;border-radius:50%;background:${b.bg};border:1.5px solid ${b.color};display:inline-block;flex-shrink:0"></span>
+      ${b.label}
+    </span>`)
+    .join('');
+}
+
+// ── UPDATE ────────────────────────────────────────────────────────────────────
+function updateChart() {
+  const filtered = getFiltered();
+  updateStats(filtered);
+  updateLegend();
+
+  const datasets = BED_CFG
+    .filter(b => state.beds.has(b.id))
+    .map(b => {
+      const rawData = filtered.map(d => ({
+        area:  d[b.ak] || null,
+        count: d[b.ck],
+        name:  d.name,
+        tier:  d.tier,
+        city:  d.city,
+      }));
+      const cmp = COMPARISON_BED[b.id];
+      return {
+        label: b.label,
+        data: rawData.map(r => r.area),
+        _rawData: rawData,
+        backgroundColor:      filtered.map(d => COMPARISON_DEVS.has(d.name) ? cmp.bg   : b.bg),
+        hoverBackgroundColor: filtered.map(d => COMPARISON_DEVS.has(d.name) ? cmp.hbg  : b.hbg),
+        borderColor:          filtered.map(d => COMPARISON_DEVS.has(d.name) ? cmp.color : b.color),
+        borderWidth: 1.5,
+        borderRadius: { topLeft: 3, topRight: 3 },
+        borderSkipped: 'bottom',
+        barPercentage: 0.82,
+        categoryPercentage: 0.78,
+      };
+    });
+
+  // Dynamic y max
+  let maxArea = 0;
+  BED_CFG.filter(b => state.beds.has(b.id)).forEach(b => {
+    filtered.forEach(d => { if (d[b.ak]) maxArea = Math.max(maxArea, d[b.ak]); });
+  });
+  myChart.options.scales.y.max = maxArea > 0 ? Math.ceil(maxArea * 1.15 / 50) * 50 : 600;
+
+  // Bottom padding based on active row count
+  const _t = isTierGrouped(), _c = isCityGrouped();
+  myChart.options.layout.padding.bottom = (_t && _c) ? 55 : (_t || _c) ? 38 : 22;
+
+  myChart.data.labels   = filtered.map(d => d.name);
+  myChart.data.datasets = datasets;
+  myChart.update('none');
+}
+
+// ── ADD / EDIT PANEL ─────────────────────────────────────────────────────────
+let addPanelOpen = false;
+function toggleAddPanel() {
+  addPanelOpen = !addPanelOpen;
+  document.getElementById('add-panel-body').style.display = addPanelOpen ? 'block' : 'none';
+  document.getElementById('add-panel-arrow').style.transform = addPanelOpen ? '' : 'rotate(180deg)';
+}
+
+function syncRemoveBtn() {
+  const name = document.getElementById('ap-name').value.trim();
+  const exists = RAW.some(d => d.name === name && d.comparison);
+  document.getElementById('btn-remove').style.display = exists ? 'inline-block' : 'none';
+}
+
+function syncTotal() {
+  const sum = ['ap-b1c','ap-b2c','ap-b3c','ap-b4c','ap-b5c']
+    .reduce((s, id) => s + (+document.getElementById(id).value || 0), 0);
+  document.getElementById('ap-n').value = sum;
+}
+
+function addDevToChart() {
+  const name = document.getElementById('ap-name').value.trim();
+  if (!name) return flashMsg('Enter a development name.', '#FF6B6B');
+
+  const entry = {
+    name,
+    tier:  document.getElementById('ap-tier').value,
+    type:  document.getElementById('ap-type').value,
+    city:  document.getElementById('ap-city').value,
+    year:  new Date().getFullYear(),
+    n:     +document.getElementById('ap-n').value    || 0,
+    b1c:   +document.getElementById('ap-b1c').value  || 0,
+    b1a:   +document.getElementById('ap-b1a').value  || null,
+    b2c:   +document.getElementById('ap-b2c').value  || 0,
+    b2a:   +document.getElementById('ap-b2a').value  || null,
+    b3c:   +document.getElementById('ap-b3c').value  || 0,
+    b3a:   +document.getElementById('ap-b3a').value  || null,
+    b4c:   +document.getElementById('ap-b4c').value  || 0,
+    b4a:   +document.getElementById('ap-b4a').value  || null,
+    b5c:   +document.getElementById('ap-b5c').value  || 0,
+    b5a:   +document.getElementById('ap-b5a').value  || null,
+    comparison: true,
+  };
+
+  // Null out zero areas
+  ['b1a','b2a','b3a','b4a','b5a'].forEach(k => { if (entry[k] === 0) entry[k] = null; });
+
+  // Add to COMPARISON_DEVS for yellow highlight
+  COMPARISON_DEVS.add(name);
+
+  // Update existing or push new
+  const idx = RAW.findIndex(d => d.name === name);
+  if (idx >= 0) { RAW[idx] = entry; flashMsg(`"${name}" updated.`, '#35BDF2'); }
+  else          { RAW.push(entry);  flashMsg(`"${name}" added.`,   '#35BDF2'); }
+
+  updateChart();
+  syncRemoveBtn();
+}
+
+function removeDevFromChart() {
+  const name = document.getElementById('ap-name').value.trim();
+  if (!name) return flashMsg('Enter a development name to remove.', '#E05252');
+  const idx = RAW.findIndex(d => d.name === name && d.comparison);
+  if (idx < 0) return flashMsg(`"${name}" not found in added developments.`, '#E05252');
+  RAW.splice(idx, 1);
+  COMPARISON_DEVS.delete(name);
+  updateChart();
+  syncRemoveBtn();
+  flashMsg(`"${name}" removed.`, '#E05252');
+}
+
+function flashMsg(text, color) {
+  const el = document.getElementById('ap-msg');
+  el.textContent = text; el.style.color = color; el.style.opacity = '1';
+  setTimeout(() => el.style.opacity = '0', 2800);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+updateChart();
+syncRemoveBtn();
+</script>
+</body>
+</html>

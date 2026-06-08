@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NZ Apartments Analysis — NXTelligence</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #020c12;
+      color: #AEEBF2;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── HEADER ──────────────────────────────────────────────────── */
+    header {
+      height: 54px;
+      background: #020c12;
+      border-bottom: 1px solid #0e2d42;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 0;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      text-decoration: none;
+    }
+    .logo-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      margin-right: 10px;
+      object-fit: contain;
+      display: block;
+    }
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+    .logo-name {
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+    .logo-name .accent { color: #35BDF2; }
+    .logo-tagline {
+      font-size: 0.56rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #35AAF2;
+      opacity: 0.65;
+    }
+
+    .header-divider {
+      width: 1px;
+      height: 30px;
+      background: #0e2d42;
+      margin: 0 20px;
+    }
+
+    .header-title {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+    .header-title-main {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #AEEBF2;
+    }
+    .header-title-sub {
+      font-size: 0.58rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #35AAF2;
+      opacity: 0.55;
+    }
+
+    .header-right {
+      margin-left: auto;
+      font-size: 0.6rem;
+      color: #35AAF2;
+      opacity: 0.35;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    /* ── LAYOUT ──────────────────────────────────────────────────── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ─────────────────────────────────────────────────── */
+    .sidebar {
+      width: 210px;
+      flex-shrink: 0;
+      background: #020c12;
+      border-right: 1px solid #0e2d42;
+      display: flex;
+      flex-direction: column;
+      padding-top: 18px;
+    }
+
+    .sidebar-section-label {
+      font-size: 0.57rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #35AAF2;
+      opacity: 0.45;
+      padding: 0 18px 10px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 18px;
+      cursor: pointer;
+      border-left: 2.5px solid transparent;
+      transition: background 0.1s ease, border-color 0.1s ease;
+      user-select: none;
+    }
+    .nav-item:hover {
+      background: rgba(41, 91, 242, 0.07);
+    }
+    .nav-item.active {
+      background: rgba(41, 91, 242, 0.12);
+      border-left-color: #295BF2;
+    }
+    .nav-item.active .nav-label { color: #fff; }
+    .nav-item.active .nav-icon  { opacity: 1; color: #35BDF2; }
+
+    .nav-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      opacity: 0.5;
+      color: #AEEBF2;
+      transition: opacity 0.1s ease;
+    }
+
+    .nav-text { display: flex; flex-direction: column; line-height: 1.2; }
+    .nav-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #AEEBF2;
+      transition: color 0.1s ease;
+    }
+    .nav-sub {
+      font-size: 0.61rem;
+      color: #35AAF2;
+      opacity: 0.55;
+      margin-top: 2px;
+    }
+
+    /* ── loading spinner shown inside sidebar item before iframe ready ── */
+    .nav-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #295BF2;
+      margin-left: auto;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .nav-item.active .nav-dot { opacity: 1; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 18px;
+      font-size: 0.58rem;
+      color: #35AAF2;
+      opacity: 0.3;
+      letter-spacing: 0.06em;
+      border-top: 1px solid #0e2d42;
+      line-height: 1.6;
+    }
+
+    /* ── CONTENT AREA ────────────────────────────────────────────── */
+    .content {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      background: #041926;
+    }
+
+    /* All iframes sit at full size stacked; only the active one is opaque.
+       Keeping hidden iframes at full size means Chart.js can initialise. */
+    .content iframe {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      border: none;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity 0.18s ease;
+    }
+    .content iframe.active {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── HEADER ──────────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <img class="logo-badge" src="favicon.ico" alt="NXTelligence" />
+      <div class="logo-text">
+        <div class="logo-name">NXT<span class="accent">elligence</span></div>
+        <div class="logo-tagline">Newcrest Intelligence</div>
+      </div>
+    </div>
+
+    <div class="header-divider"></div>
+
+    <div class="header-title">
+      <div class="header-title-main">NZ Apartments Analysis</div>
+      <div class="header-title-sub">Market Research · Internal</div>
+    </div>
+
+    <div class="header-right">Internal Use Only</div>
+  </header>
+
+  <!-- ── BODY ──────────────────────────────────────────────────────── -->
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-section-label">Analysis Views</div>
+
+      <div class="nav-item active" id="nav-height" onclick="showView('height')">
+        <!-- Bar chart up icon -->
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="currentColor">
+          <rect x="1"  y="6"  width="3.5" height="10" rx="0.8"/>
+          <rect x="7"  y="3"  width="3.5" height="13" rx="0.8"/>
+          <rect x="13" y="9"  width="3.5" height="7"  rx="0.8"/>
+          <rect x="1"  y="1"  width="16" height="1.2" rx="0.4" opacity="0.25"/>
+        </svg>
+        <div class="nav-text">
+          <div class="nav-label">Floor Heights</div>
+          <div class="nav-sub">F-F · F-C by development</div>
+        </div>
+        <div class="nav-dot"></div>
+      </div>
+
+      <div class="nav-item" id="nav-unitmix" onclick="showView('unitmix')">
+        <!-- Stacked bar icon -->
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="currentColor">
+          <rect x="1"  y="10" width="3.5" height="6" rx="0.8"/>
+          <rect x="1"  y="5"  width="3.5" height="4" rx="0.2" opacity="0.55"/>
+          <rect x="1"  y="2"  width="3.5" height="2" rx="0.2" opacity="0.3"/>
+          <rect x="7"  y="7"  width="3.5" height="9" rx="0.8"/>
+          <rect x="7"  y="3"  width="3.5" height="3" rx="0.2" opacity="0.55"/>
+          <rect x="13" y="9"  width="3.5" height="7" rx="0.8"/>
+          <rect x="13" y="5"  width="3.5" height="3" rx="0.2" opacity="0.55"/>
+        </svg>
+        <div class="nav-text">
+          <div class="nav-label">Unit Mix</div>
+          <div class="nav-sub">Bedroom breakdown by tier</div>
+        </div>
+        <div class="nav-dot"></div>
+      </div>
+
+      <div class="nav-item" id="nav-carpark" onclick="showView('carpark')">
+        <!-- Car icon -->
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="9" width="16" height="5" rx="1.5" fill="currentColor" stroke="none" opacity="0.9"/>
+          <path d="M3 9V7a2 2 0 012-2h8a2 2 0 012 2v2" fill="currentColor" opacity="0.5"/>
+          <circle cx="5"  cy="12" r="1.3" fill="#020c12" stroke="none"/>
+          <circle cx="13" cy="12" r="1.3" fill="#020c12" stroke="none"/>
+        </svg>
+        <div class="nav-text">
+          <div class="nav-label">Carpark Ratios</div>
+          <div class="nav-sub">Parks per unit by development</div>
+        </div>
+        <div class="nav-dot"></div>
+      </div>
+
+      <div class="nav-item" id="nav-floorbar" onclick="showView('floorbar')">
+        <!-- Grouped bar icon -->
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="currentColor">
+          <rect x="1"  y="8"  width="2.2" height="8" rx="0.6"/>
+          <rect x="4"  y="5"  width="2.2" height="11" rx="0.6" opacity="0.65"/>
+          <rect x="7.5"  y="6"  width="2.2" height="10" rx="0.6"/>
+          <rect x="10.5" y="3"  width="2.2" height="13" rx="0.6" opacity="0.65"/>
+          <rect x="14" y="7"  width="2.2" height="9" rx="0.6"/>
+        </svg>
+        <div class="nav-text">
+          <div class="nav-label">Floor Areas</div>
+          <div class="nav-sub">m² by bed type · bar chart</div>
+        </div>
+        <div class="nav-dot"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        NXTelligence ©
